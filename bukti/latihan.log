@@ -1,0 +1,108 @@
+terkirim kantin_uji partisi=0 offset=0 id=T001
+terkirim kantin_uji partisi=0 offset=1 id=T002
+terkirim kantin_uji partisi=0 offset=2 id=T001
+terkirim kantin_uji partisi=0 offset=3 id=T003
+terkirim kantin_uji partisi=0 offset=4 id=T004
+--- konsumen Kafka: urutan pesan
+Offset:0	{"id_transaksi": "T001", "waktu": "2026-12-20T12:00:10+08:00", "kode_menu": "M01", "jumlah": 2, "status": "sukses", "pembayaran": "tunai", "gerai": "A", "kasir": "K01", "jenis_pesanan": "bungkus", "sesi": "latihan"}
+Offset:1	{"id_transaksi": "T002", "waktu": "2026-12-20T12:01:05+08:00", "kode_menu": "M02", "jumlah": 1, "status": "sukses", "pembayaran": "tunai", "gerai": "A", "kasir": "K01", "jenis_pesanan": "bungkus", "sesi": "latihan"}
+Offset:2	{"id_transaksi": "T001", "waktu": "2026-12-20T12:00:10+08:00", "kode_menu": "M01", "jumlah": 2, "status": "sukses", "pembayaran": "tunai", "gerai": "A", "kasir": "K01", "jenis_pesanan": "bungkus", "sesi": "latihan"}
+Offset:3	{"id_transaksi": "T003", "waktu": "2026-12-20T12:01:15+08:00", "kode_menu": "M01", "jumlah": -1, "status": "sukses", "pembayaran": "tunai", "gerai": "A", "kasir": "K01", "jenis_pesanan": "bungkus", "sesi": "latihan"}
+Offset:4	{"id_transaksi": "T004", "waktu": "2026-12-20T12:01:20+08:00", "kode_menu": "M01", "jumlah": 1, "status": "gagal", "pembayaran": "qris", "gerai": "A", "kasir": "K01", "jenis_pesanan": "bungkus", "sesi": "latihan"}
+ClickHouse: sesi latihan = 3 transaksi valid
+
+== Jumlah baris Bronze (seluruh sesi)
++--------+
+|count(1)|
++--------+
+|5       |
++--------+
+
+
+== Bronze
++-------+------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|partisi|offset|isi                                                                                                                                                                                                                     |
++-------+------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|0      |0     |{"id_transaksi": "T001", "waktu": "2026-12-20T12:00:10+08:00", "kode_menu": "M01", "jumlah": 2, "status": "sukses", "pembayaran": "tunai", "gerai": "A", "kasir": "K01", "jenis_pesanan": "bungkus", "sesi": "latihan"} |
+|0      |1     |{"id_transaksi": "T002", "waktu": "2026-12-20T12:01:05+08:00", "kode_menu": "M02", "jumlah": 1, "status": "sukses", "pembayaran": "tunai", "gerai": "A", "kasir": "K01", "jenis_pesanan": "bungkus", "sesi": "latihan"} |
+|0      |2     |{"id_transaksi": "T001", "waktu": "2026-12-20T12:00:10+08:00", "kode_menu": "M01", "jumlah": 2, "status": "sukses", "pembayaran": "tunai", "gerai": "A", "kasir": "K01", "jenis_pesanan": "bungkus", "sesi": "latihan"} |
+|0      |3     |{"id_transaksi": "T003", "waktu": "2026-12-20T12:01:15+08:00", "kode_menu": "M01", "jumlah": -1, "status": "sukses", "pembayaran": "tunai", "gerai": "A", "kasir": "K01", "jenis_pesanan": "bungkus", "sesi": "latihan"}|
+|0      |4     |{"id_transaksi": "T004", "waktu": "2026-12-20T12:01:20+08:00", "kode_menu": "M01", "jumlah": 1, "status": "gagal", "pembayaran": "qris", "gerai": "A", "kasir": "K01", "jenis_pesanan": "bungkus", "sesi": "latihan"}   |
++-------+------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+
+== Silver
++------------+-------------------+--------------------------+---------+------+------+----------+-----+----------+
+|id_transaksi|waktu              |waktu_masuk               |kode_menu|jumlah|status|pembayaran|gerai|pendapatan|
++------------+-------------------+--------------------------+---------+------+------+----------+-----+----------+
+|T001        |2026-12-20 12:00:10|2026-12-29 16:35:50.866233|M01      |2     |sukses|tunai     |A    |10000     |
+|T002        |2026-12-20 12:01:05|2026-12-29 16:35:50.866233|M02      |1     |sukses|tunai     |A    |15000     |
+|T004        |2026-12-20 12:01:20|2026-12-29 16:35:50.866233|M01      |1     |gagal |qris      |A    |0         |
++------------+-------------------+--------------------------+---------+------+------+----------+-----+----------+
+
+
+== Rejected
++------+------------+--------------------+
+|offset|id_transaksi|alasan              |
++------+------------+--------------------+
+|2     |T001        |duplikat            |
+|3     |T003        |jumlah_tidak_positif|
++------+------------+--------------------+
+
+
+== Gold
++-------------------+-----+---------+----------+------+-----+----+----------+
+|menit              |gerai|kode_menu|pembayaran|sukses|gagal|unit|pendapatan|
++-------------------+-----+---------+----------+------+-----+----+----------+
+|2026-12-20 12:00:00|A    |M01      |tunai     |1     |0    |2   |10000     |
+|2026-12-20 12:01:00|A    |M02      |tunai     |1     |0    |1   |15000     |
+|2026-12-20 12:01:00|A    |M01      |qris      |0     |1    |0   |0         |
++-------------------+-----+---------+----------+------+-----+----+----------+
+
+-- Lima kueri analitik ClickHouse. Ganti nilai param_sesi untuk sesi lain.
+-- Jalankan: ./kantin.sh kueri hari_01
+
+-- K1. Ringkasan indikator (KPI)
+SELECT sum(sukses + gagal) AS transaksi_valid, sum(sukses) AS pembayaran_sukses,
+       sum(unit) AS barang_terjual, sum(pendapatan) AS pendapatan_rp,
+       round(100 * sum(gagal) / sum(sukses + gagal), 2) AS persen_gagal
+FROM kantin.penjualan FINAL WHERE sesi = {sesi:String};
+   ┌─transaksi_valid─┬─pembayaran_sukses─┬─barang_terjual─┬─pendapatan_rp─┬─persen_gagal─┐
+1. │               3 │                 2 │              3 │         25000 │        33.33 │
+   └─────────────────┴───────────────────┴────────────────┴───────────────┴──────────────┘
+-- K2. Penjualan per jam: kapan kantin paling sibuk?
+SELECT toHour(menit) AS jam, sum(sukses) AS trx_sukses, sum(unit) AS unit, sum(pendapatan) AS pendapatan_rp
+FROM kantin.penjualan FINAL WHERE sesi = {sesi:String}
+GROUP BY jam ORDER BY jam;
+   ┌─jam─┬─trx_sukses─┬─unit─┬─pendapatan_rp─┐
+1. │  12 │          2 │    3 │         25000 │
+   └─────┴────────────┴──────┴───────────────┘
+-- K3. Pertanyaan pemilik: berapa gelas es teh terjual saat jam istirahat (12.00-12.59)?
+SELECT m.nama_menu AS menu, sumIf(p.unit, toHour(p.menit) = 12) AS unit_jam_istirahat,
+       sum(p.unit) AS unit_total, round(100 * unit_jam_istirahat / unit_total, 1) AS persen_istirahat,
+       sum(p.pendapatan) AS pendapatan_rp
+FROM (SELECT * FROM kantin.penjualan FINAL WHERE sesi = {sesi:String}) AS p
+JOIN (SELECT * FROM kantin.menu FINAL) AS m ON p.kode_menu = m.kode_menu
+GROUP BY menu ORDER BY menu;
+   ┌─menu────────┬─unit_jam_istirahat─┬─unit_total─┬─persen_istirahat─┬─pendapatan_rp─┐
+1. │ Es teh      │                  2 │          2 │              100 │         10000 │
+2. │ Nasi goreng │                  1 │          1 │              100 │         15000 │
+   └─────────────┴────────────────────┴────────────┴──────────────────┴───────────────┘
+-- K4. Kinerja tiap gerai
+SELECT gerai, sum(sukses) AS trx_sukses, sum(unit) AS unit, sum(pendapatan) AS pendapatan_rp,
+       round(100 * sum(pendapatan) / sum(sum(pendapatan)) OVER (), 1) AS porsi_persen,
+       round(sum(pendapatan) / sum(sukses)) AS rata_rata_per_transaksi_rp
+FROM kantin.penjualan FINAL WHERE sesi = {sesi:String}
+GROUP BY gerai ORDER BY gerai;
+   ┌─gerai─┬─trx_sukses─┬─unit─┬─pendapatan_rp─┬─porsi_persen─┬─rata_rata_per_transaksi_rp─┐
+1. │ A     │          2 │    3 │         25000 │          100 │                      12500 │
+   └───────┴────────────┴──────┴───────────────┴──────────────┴────────────────────────────┘
+-- K5. Keandalan cara bayar
+SELECT pembayaran, sum(sukses + gagal) AS transaksi_valid, sum(gagal) AS trx_gagal,
+       round(100 * sum(gagal) / sum(sukses + gagal), 2) AS persen_gagal
+FROM kantin.penjualan FINAL WHERE sesi = {sesi:String}
+GROUP BY pembayaran ORDER BY persen_gagal DESC;
+   ┌─pembayaran─┬─transaksi_valid─┬─trx_gagal─┬─persen_gagal─┐
+1. │ qris       │               1 │         1 │          100 │
+2. │ tunai      │               2 │         0 │            0 │
+   └────────────┴─────────────────┴───────────┴──────────────┘

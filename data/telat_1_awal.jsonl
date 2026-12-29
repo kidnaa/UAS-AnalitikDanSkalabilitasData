@@ -1,0 +1,2 @@
+{"id_transaksi": "L001", "waktu": "2026-12-20T12:00:10+08:00", "kode_menu": "M01", "jumlah": 1, "status": "sukses", "pembayaran": "tunai", "gerai": "A", "kasir": "K01", "jenis_pesanan": "bungkus", "sesi": "uji_telat"}
+{"id_transaksi": "L002", "waktu": "2026-12-20T12:01:05+08:00", "kode_menu": "M02", "jumlah": 1, "status": "sukses", "pembayaran": "tunai", "gerai": "A", "kasir": "K01", "jenis_pesanan": "bungkus", "sesi": "uji_telat"}

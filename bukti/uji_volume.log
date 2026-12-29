@@ -1,0 +1,14 @@
+Perangkat: 8 CPU untuk Docker; batas RAM ClickHouse 1000000000 byte
+kantin.uji_volume_100000: 100000 baris masuk dalam 0.3 detik
+{'baris': 100000, 'kueri': 'per_jam', 'percobaan_ms': '20/30/20', 'median_ms': 20, 'cpu_persen': 96, 'ram_mb': 5.2, 'target_1000ms': 'LULUS'}
+{'baris': 100000, 'kueri': 'per_menu_gerai', 'percobaan_ms': '34/73/32', 'median_ms': 34, 'cpu_persen': 98, 'ram_mb': 6.0, 'target_1000ms': 'LULUS'}
+{'baris': 100000, 'kueri': 'persen_gagal', 'percobaan_ms': '17/12/11', 'median_ms': 12, 'cpu_persen': 103, 'ram_mb': 5.2, 'target_1000ms': 'LULUS'}
+kantin.uji_volume_500000: 500000 baris masuk dalam 2.4 detik
+{'baris': 500000, 'kueri': 'per_jam', 'percobaan_ms': '46/33/31', 'median_ms': 33, 'cpu_persen': 222, 'ram_mb': 7.3, 'target_1000ms': 'LULUS'}
+{'baris': 500000, 'kueri': 'per_menu_gerai', 'percobaan_ms': '70/55/46', 'median_ms': 55, 'cpu_persen': 289, 'ram_mb': 20.9, 'target_1000ms': 'LULUS'}
+{'baris': 500000, 'kueri': 'persen_gagal', 'percobaan_ms': '30/26/38', 'median_ms': 30, 'cpu_persen': 147, 'ram_mb': 5.2, 'target_1000ms': 'LULUS'}
+kantin.uji_volume_1000000: 1000000 baris masuk dalam 2.4 detik
+{'baris': 1000000, 'kueri': 'per_jam', 'percobaan_ms': '33/32/21', 'median_ms': 32, 'cpu_persen': 316, 'ram_mb': 10.7, 'target_1000ms': 'LULUS'}
+{'baris': 1000000, 'kueri': 'per_menu_gerai', 'percobaan_ms': '33/34/45', 'median_ms': 34, 'cpu_persen': 388, 'ram_mb': 31.1, 'target_1000ms': 'LULUS'}
+{'baris': 1000000, 'kueri': 'persen_gagal', 'percobaan_ms': '15/17/18', 'median_ms': 17, 'cpu_persen': 302, 'ram_mb': 7.7, 'target_1000ms': 'LULUS'}
+Tersimpan: bukti/uji_volume.csv (CPU 100% = satu inti penuh)

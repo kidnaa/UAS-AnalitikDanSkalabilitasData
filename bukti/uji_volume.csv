@@ -1,0 +1,10 @@
+baris,kueri,percobaan_ms,median_ms,cpu_persen,ram_mb,target_1000ms
+100000,per_jam,20/30/20,20,96,5.2,LULUS
+100000,per_menu_gerai,34/73/32,34,98,6.0,LULUS
+100000,persen_gagal,17/12/11,12,103,5.2,LULUS
+500000,per_jam,46/33/31,33,222,7.3,LULUS
+500000,per_menu_gerai,70/55/46,55,289,20.9,LULUS
+500000,persen_gagal,30/26/38,30,147,5.2,LULUS
+1000000,per_jam,33/32/21,32,316,10.7,LULUS
+1000000,per_menu_gerai,33/34/45,34,388,31.1,LULUS
+1000000,persen_gagal,15/17/18,17,302,7.7,LULUS

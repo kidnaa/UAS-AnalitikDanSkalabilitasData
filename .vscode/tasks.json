@@ -1,0 +1,113 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Kantin: 1. Mulai semua layanan",
+      "type": "shell",
+      "command": "./kantin.sh mulai",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Kantin: 2. Uji lima pesan",
+      "type": "shell",
+      "command": "./kantin.sh latihan",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Kantin: 3. Kirim T005",
+      "type": "shell",
+      "command": "./kantin.sh tambahan",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Kantin: 4. Kirim ulang rekap",
+      "type": "shell",
+      "command": "./kantin.sh kirim-ulang",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Kantin: 5. Uji data terlambat",
+      "type": "shell",
+      "command": "./kantin.sh telat",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Kantin: 6. Simulasi satu hari",
+      "type": "shell",
+      "command": "./kantin.sh harian",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Kantin: 7. Uji volume 1 juta baris",
+      "type": "shell",
+      "command": "./kantin.sh volume",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Kantin: 8. Uji beban 15 menit",
+      "type": "shell",
+      "command": "./kantin.sh beban",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Kantin: 9. Uji pemulihan Spark",
+      "type": "shell",
+      "command": "./kantin.sh pemulihan",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Kantin: Cek rekonsiliasi",
+      "type": "shell",
+      "command": "./kantin.sh cek rekonsiliasi",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Kantin: Lihat berkas MinIO",
+      "type": "shell",
+      "command": "./kantin.sh minio",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Kantin: Berhenti (data tetap ada)",
+      "type": "shell",
+      "command": "./kantin.sh berhenti",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated"
+      }
+    }
+  ]
+}

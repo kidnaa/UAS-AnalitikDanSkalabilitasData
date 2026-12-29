@@ -1,0 +1,8 @@
+MULAI 2026-12-29T16:44:44+08:00 sesi=beban_01 topik=kantin_transaksi
+16:49:44 tahap 10/dtk selesai: 3000 transaksi, laju nyata 10.0/dtk
+16:54:45 tahap 50/dtk selesai: 15000 transaksi, laju nyata 50.0/dtk
+16:59:45 tahap 100/dtk selesai: 30000 transaksi, laju nyata 100.0/dtk
+SELESAI 2026-12-29T16:59:45+08:00 pesan=48957 valid=48000 galat=0 belum_terkirim=0
+   ┌─transaksi_valid─┬─pembayaran_sukses─┬─barang_terjual─┬─pendapatan_rp─┬─persen_gagal─┐
+1. │           48000 │             45742 │          68460 │     546810000 │          4.7 │
+   └─────────────────┴───────────────────┴────────────────┴───────────────┴──────────────┘

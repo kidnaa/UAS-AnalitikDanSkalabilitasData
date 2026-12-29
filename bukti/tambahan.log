@@ -1,0 +1,10 @@
+Sebelum:
+   ┌─transaksi_valid─┬─pembayaran_sukses─┬─barang_terjual─┬─pendapatan_rp─┬─persen_gagal─┐
+1. │               3 │                 2 │              3 │         25000 │        33.33 │
+   └─────────────────┴───────────────────┴────────────────┴───────────────┴──────────────┘
+terkirim kantin_uji partisi=0 offset=10 id=T005
+ClickHouse: sesi latihan = 4 transaksi valid
+Sesudah:
+   ┌─transaksi_valid─┬─pembayaran_sukses─┬─barang_terjual─┬─pendapatan_rp─┬─persen_gagal─┐
+1. │               4 │                 3 │              4 │         30000 │           25 │
+   └─────────────────┴───────────────────┴────────────────┴───────────────┴──────────────┘

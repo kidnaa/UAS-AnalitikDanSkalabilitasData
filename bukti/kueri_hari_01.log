@@ -1,0 +1,57 @@
+-- Lima kueri analitik ClickHouse. Ganti nilai param_sesi untuk sesi lain.
+-- Jalankan: ./kantin.sh kueri hari_01
+
+-- K1. Ringkasan indikator (KPI)
+SELECT sum(sukses + gagal) AS transaksi_valid, sum(sukses) AS pembayaran_sukses,
+       sum(unit) AS barang_terjual, sum(pendapatan) AS pendapatan_rp,
+       round(100 * sum(gagal) / sum(sukses + gagal), 2) AS persen_gagal
+FROM kantin.penjualan FINAL WHERE sesi = {sesi:String};
+   ┌─transaksi_valid─┬─pembayaran_sukses─┬─barang_terjual─┬─pendapatan_rp─┬─persen_gagal─┐
+1. │            6914 │              6546 │           9765 │      91635000 │         5.32 │
+   └─────────────────┴───────────────────┴────────────────┴───────────────┴──────────────┘
+-- K2. Penjualan per jam: kapan kantin paling sibuk?
+SELECT toHour(menit) AS jam, sum(sukses) AS trx_sukses, sum(unit) AS unit, sum(pendapatan) AS pendapatan_rp
+FROM kantin.penjualan FINAL WHERE sesi = {sesi:String}
+GROUP BY jam ORDER BY jam;
+    ┌─jam─┬─trx_sukses─┬─unit─┬─pendapatan_rp─┐
+ 1. │   7 │        361 │  553 │       4275000 │
+ 2. │   8 │        314 │  460 │       3750000 │
+ 3. │   9 │        371 │  558 │       4680000 │
+ 4. │  10 │        561 │  850 │       6670000 │
+ 5. │  11 │        950 │ 1422 │      14880000 │
+ 6. │  12 │       1756 │ 2597 │      26655000 │
+ 7. │  13 │       1081 │ 1597 │      17035000 │
+ 8. │  14 │        440 │  662 │       5420000 │
+ 9. │  15 │        388 │  574 │       4290000 │
+10. │  16 │        324 │  492 │       3980000 │
+    └─────┴────────────┴──────┴───────────────┘
+-- K3. Pertanyaan pemilik: berapa gelas es teh terjual saat jam istirahat (12.00-12.59)?
+SELECT m.nama_menu AS menu, sumIf(p.unit, toHour(p.menit) = 12) AS unit_jam_istirahat,
+       sum(p.unit) AS unit_total, round(100 * unit_jam_istirahat / unit_total, 1) AS persen_istirahat,
+       sum(p.pendapatan) AS pendapatan_rp
+FROM (SELECT * FROM kantin.penjualan FINAL WHERE sesi = {sesi:String}) AS p
+JOIN (SELECT * FROM kantin.menu FINAL) AS m ON p.kode_menu = m.kode_menu
+GROUP BY menu ORDER BY menu;
+   ┌─menu────────┬─unit_jam_istirahat─┬─unit_total─┬─persen_istirahat─┬─pendapatan_rp─┐
+1. │ Es teh      │               1230 │       5484 │             22.4 │      27420000 │
+2. │ Nasi goreng │               1367 │       4281 │             31.9 │      64215000 │
+   └─────────────┴────────────────────┴────────────┴──────────────────┴───────────────┘
+-- K4. Kinerja tiap gerai
+SELECT gerai, sum(sukses) AS trx_sukses, sum(unit) AS unit, sum(pendapatan) AS pendapatan_rp,
+       round(100 * sum(pendapatan) / sum(sum(pendapatan)) OVER (), 1) AS porsi_persen,
+       round(sum(pendapatan) / sum(sukses)) AS rata_rata_per_transaksi_rp
+FROM kantin.penjualan FINAL WHERE sesi = {sesi:String}
+GROUP BY gerai ORDER BY gerai;
+   ┌─gerai─┬─trx_sukses─┬─unit─┬─pendapatan_rp─┬─porsi_persen─┬─rata_rata_per_transaksi_rp─┐
+1. │ A     │       3829 │ 5662 │      53330000 │         58.2 │                      13928 │
+2. │ B     │       2717 │ 4103 │      38305000 │         41.8 │                      14098 │
+   └───────┴────────────┴──────┴───────────────┴──────────────┴────────────────────────────┘
+-- K5. Keandalan cara bayar
+SELECT pembayaran, sum(sukses + gagal) AS transaksi_valid, sum(gagal) AS trx_gagal,
+       round(100 * sum(gagal) / sum(sukses + gagal), 2) AS persen_gagal
+FROM kantin.penjualan FINAL WHERE sesi = {sesi:String}
+GROUP BY pembayaran ORDER BY persen_gagal DESC;
+   ┌─pembayaran─┬─transaksi_valid─┬─trx_gagal─┬─persen_gagal─┐
+1. │ qris       │            3808 │       335 │          8.8 │
+2. │ tunai      │            3106 │        33 │         1.06 │
+   └────────────┴─────────────────┴───────────┴──────────────┘

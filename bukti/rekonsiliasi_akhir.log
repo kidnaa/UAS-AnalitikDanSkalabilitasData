@@ -1,0 +1,30 @@
+
+== Rekonsiliasi per sesi
++---------+------+------+--------+-------+---------+---------+-----+
+|sesi     |bronze|silver|rejected|id_unik|rp_silver|rp_gold  |hasil|
++---------+------+------+--------+-------+---------+---------+-----+
+|beban_01 |48957 |48000 |957     |48000  |546810000|546810000|COCOK|
+|hari_01  |7058  |6914  |144     |6914   |91635000 |91635000 |COCOK|
+|latihan  |6     |4     |2       |4      |30000    |30000    |COCOK|
+|pulih_01 |2000  |2000  |0       |2000   |23305000 |23305000 |COCOK|
+|uji_telat|5     |4     |1       |4      |45000    |45000    |COCOK|
++---------+------+------+--------+-------+---------+---------+-----+
+
+
+== Alasan penolakan
++---------+----------------------------+------+
+|sesi     |alasan                      |jumlah|
++---------+----------------------------+------+
+|beban_01 |jumlah_tidak_positif        |262   |
+|beban_01 |duplikat                    |237   |
+|beban_01 |kolom_kosong:id_transaksi   |234   |
+|beban_01 |kode_menu_tidak_dikenal     |224   |
+|hari_01  |jumlah_tidak_positif        |39    |
+|hari_01  |kode_menu_tidak_dikenal     |38    |
+|hari_01  |duplikat                    |36    |
+|hari_01  |kolom_kosong:id_transaksi   |31    |
+|latihan  |jumlah_tidak_positif        |1     |
+|latihan  |duplikat                    |1     |
+|uji_telat|terlambat_melewati_toleransi|1     |
++---------+----------------------------+------+
+

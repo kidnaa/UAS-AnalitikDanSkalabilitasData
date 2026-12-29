@@ -1,0 +1,210 @@
+# Kantin Kampus: Kafka -> Spark -> Iceberg (MinIO) -> ClickHouse -> Metabase
+# Dikembangkan dari docker-compose praktikum "lakehouse".
+name: uas-kantin
+
+x-log: &log
+  driver: json-file
+  options: {max-size: "20m", max-file: "2"}
+
+services:
+  # ---------- Penyimpanan objek (S3) ----------
+  minio:
+    image: pgsty/silo:RELEASE.2026-10-15T00-00-00Z   # fork MinIO yang dipakai di praktikum
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports: ["127.0.0.1:9001:9001"]
+    volumes: [minio-data:/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *log
+
+  # Membuat bucket dan akun khusus pipeline (bukan akun root)
+  minio-init:
+    image: pgsty/silo:RELEASE.2026-10-15T00-00-00Z
+    depends_on:
+      minio: {condition: service_healthy}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      S3_USER: ${S3_PIPELINE_USER}
+      S3_PASSWORD: ${S3_PIPELINE_PASSWORD}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mc alias set lokal http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing lokal/warehouse
+        mc admin user add lokal "$$S3_USER" "$$S3_PASSWORD"
+        mc admin policy attach lokal readwrite --user "$$S3_USER" || echo "policy sudah terpasang"
+        echo "bucket dan akun pipeline siap"
+
+  # ---------- Katalog Iceberg ----------
+  iceberg-rest:
+    image: tabulario/iceberg-rest:1.6.0
+    depends_on:
+      minio-init: {condition: service_completed_successfully}
+    user: root   # agar bisa menulis SQLite di volume /catalog
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_PIPELINE_USER}
+      AWS_SECRET_ACCESS_KEY: ${S3_PIPELINE_PASSWORD}
+      AWS_REGION: ${AWS_REGION}
+      CATALOG_WAREHOUSE: s3://warehouse/
+      CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
+      CATALOG_S3_ENDPOINT: http://minio:9000
+      CATALOG_S3_PATH__STYLE__ACCESS: "true"
+      CATALOG_URI: jdbc:sqlite:file:/catalog/iceberg_catalog.db
+      JAVA_TOOL_OPTIONS: -Xmx192m
+    volumes: [iceberg-catalog:/catalog]
+    restart: unless-stopped
+    logging: *log
+
+  # ---------- Antrean pesan ----------
+  kafka:
+    image: apache/kafka:3.8.0
+    hostname: kafka
+    environment:
+      CLUSTER_ID: uas-kantin-kafka-00001
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:9094,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx256m
+    ports: ["127.0.0.1:9094:9094"]
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      # Cek port saja: kafka-topics.sh menyalakan JVM baru tiap kali dipanggil
+      test: ["CMD-SHELL", "nc -z localhost 9092"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+    logging: *log
+
+  kafka-init:
+    image: apache/kafka:3.8.0
+    depends_on:
+      kafka: {condition: service_healthy}
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        buat() { /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$1" --partitions "$$2" --replication-factor 1; }
+        buat kantin_uji 1
+        buat kantin_harian 1
+        buat kantin_transaksi 3
+
+  # ---------- Pemrosesan ----------
+  spark:
+    build: ./spark
+    image: uas-kantin-spark:3.5.3
+    hostname: spark
+    depends_on:
+      kafka-init: {condition: service_completed_successfully}
+      iceberg-rest: {condition: service_started}
+      clickhouse: {condition: service_healthy}
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_PIPELINE_USER}
+      AWS_SECRET_ACCESS_KEY: ${S3_PIPELINE_PASSWORD}
+      AWS_REGION: ${AWS_REGION}
+      KAFKA_BOOTSTRAP: kafka:9092
+      KAFKA_TOPIK: kantin_uji,kantin_harian,kantin_transaksi
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: spark_penulis
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PIPELINE_PASSWORD}
+      TOLERANSI_MENIT: ${TOLERANSI_MENIT}
+      INTERVAL_BATCH: ${INTERVAL_BATCH}
+      TZ: Asia/Makassar
+    command: >
+      /opt/spark/bin/spark-submit --master local[2] --driver-memory 768m
+      /opt/spark/jobs/pipeline.py
+    volumes:
+      - ./spark/jobs:/opt/spark/jobs:ro
+      - ./data:/data:ro
+      - spark-checkpoints:/opt/spark/checkpoints
+    ports: ["127.0.0.1:4040:4040"]
+    restart: unless-stopped
+    logging: *log
+
+  # ---------- Basis data analitik ----------
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    hostname: clickhouse
+    environment:
+      CLICKHOUSE_USER: admin
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+      SANDI_PENULIS: ${CLICKHOUSE_PIPELINE_PASSWORD}
+      SANDI_PEMBACA: ${CLICKHOUSE_DASHBOARD_PASSWORD}
+    ports: ["127.0.0.1:8123:8123"]
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./clickhouse/config/hemat_memori.xml:/etc/clickhouse-server/config.d/hemat_memori.xml:ro
+      - ./clickhouse/init:/docker-entrypoint-initdb.d:ro
+    ulimits:
+      nofile: {soft: 262144, hard: 262144}
+    healthcheck:
+      # Skema harus sudah jadi, bukan sekadar server menyala
+      test: ["CMD-SHELL", "clickhouse-client --user admin --password \"$$CLICKHOUSE_PASSWORD\" -q 'SELECT 1 FROM kantin.siap' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+    logging: *log
+
+  # ---------- Dashboard ----------
+  metabase:
+    image: metabase/metabase:v0.58.48
+    depends_on:
+      clickhouse: {condition: service_healthy}
+    environment:
+      JAVA_OPTS: -Xmx640m
+      MB_DB_FILE: /metabase-data/metabase.db
+      MB_ANON_TRACKING_ENABLED: "false"
+      MB_CHECK_FOR_UPDATES: "false"
+      MB_LOAD_SAMPLE_CONTENT: "false"
+      JAVA_TIMEZONE: Asia/Makassar
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: [metabase-data:/metabase-data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:3000/api/health | grep -q ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+    restart: unless-stopped
+    logging: *log
+
+  # ---------- Alat: generator, penyiapan data, dashboard (dipanggil lewat ./kantin.sh) ----------
+  alat:
+    build: ./generator
+    image: uas-kantin-alat:1
+    profiles: [alat]
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_ADMIN_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD}
+      CLICKHOUSE_DASHBOARD_PASSWORD: ${CLICKHOUSE_DASHBOARD_PASSWORD}
+      METABASE_URL: http://metabase:3000
+      METABASE_ADMIN_EMAIL: ${METABASE_ADMIN_EMAIL}
+      METABASE_ADMIN_PASSWORD: ${METABASE_ADMIN_PASSWORD}
+    volumes: [".:/proyek"]
+
+volumes:
+  minio-data:
+  iceberg-catalog:
+  kafka-data:
+  spark-checkpoints:
+  clickhouse-data:
+  metabase-data:

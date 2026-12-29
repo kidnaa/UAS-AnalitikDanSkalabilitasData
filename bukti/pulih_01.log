@@ -1,0 +1,23 @@
+17:01:34 sebelum gangguan: 371 transaksi di ClickHouse
+17:01:38 Spark dimatikan paksa
+17:02:08 30 detik kemudian ClickHouse tetap: 371 -> 371; generator masih mengirim
+17:02:23 Spark dinyalakan lagi, checkpoint sama
+Spark siap
+MULAI 2026-12-29T17:01:02+08:00 sesi=pulih_01 topik=kantin_transaksi
+17:02:42 tahap 20/dtk selesai: 2000 transaksi, laju nyata 20.0/dtk
+SELESAI 2026-12-29T17:02:42+08:00 pesan=2000 valid=2000 galat=0 belum_terkirim=0
+ClickHouse: sesi pulih_01 = 2000 transaksi valid
+17:03:42 antrean habis
+
+== ID terkirim vs Silver, sesi pulih_01
++--------+---------+--------------+------+-----------+
+|terkirim|di_silver|unik_di_silver|hilang|tak_dikenal|
++--------+---------+--------------+------+-----------+
+|2000    |2000     |2000          |0     |0          |
++--------+---------+--------------+------+-----------+
+
+   ┌─transaksi_valid─┬─pembayaran_sukses─┬─barang_terjual─┬─pendapatan_rp─┬─persen_gagal─┐
+1. │            2000 │              1919 │           2947 │      23305000 │         4.05 │
+   └─────────────────┴───────────────────┴────────────────┴───────────────┴──────────────┘
+[2026-12-29 17:03:24] batch=81 pesan=209 silver=209 rejected=0 gold_berubah=8 durasi=38.1s latensi_maks=123.0s
+[2026-12-29 17:03:41] batch=82 pesan=1420 silver=1420 rejected=0 gold_berubah=16 durasi=16.5s latensi_maks=129.9s
